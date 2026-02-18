@@ -1,0 +1,256 @@
+openapi: 3.0.3
+info:
+  title: Product Catalog API
+  description: REST API for managing a product catalog - used as the contract for Specmatic testing
+  version: 1.0.0
+  contact:
+    name: API Support
+servers:
+  - url: http://localhost:3001
+    description: Local development server
+
+paths:
+  /api/products:
+    get:
+      summary: List all products
+      operationId: getProducts
+      tags:
+        - Products
+      responses:
+        '200':
+          description: A list of products
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Product'
+              examples:
+                productList:
+                  value:
+                    - id: 1
+                      name: "Organic Turmeric Powder"
+                      description: "Premium quality organic turmeric from Kerala"
+                      price: 12.99
+                      category: "Spices"
+                      inStock: true
+                    - id: 2
+                      name: "Wireless Bluetooth Headphones"
+                      description: "Noise-cancelling over-ear headphones"
+                      price: 79.99
+                      category: "Electronics"
+                      inStock: true
+    post:
+      summary: Create a new product
+      operationId: createProduct
+      tags:
+        - Products
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewProduct'
+            examples:
+              newProduct:
+                value:
+                  name: "Green Tea Collection"
+                  description: "Assorted premium green teas"
+                  price: 24.99
+                  category: "Beverages"
+                  inStock: true
+      responses:
+        '201':
+          description: Product created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              examples:
+                createdProduct:
+                  value:
+                    id: 6
+                    name: "Green Tea Collection"
+                    description: "Assorted premium green teas"
+                    price: 24.99
+                    category: "Beverages"
+                    inStock: true
+        '400':
+          description: Invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/products/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+        description: Product ID
+        examples:
+          productId:
+            value: 1
+    get:
+      summary: Get a product by ID
+      operationId: getProductById
+      tags:
+        - Products
+      responses:
+        '200':
+          description: A single product
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              examples:
+                singleProduct:
+                  value:
+                    id: 1
+                    name: "Organic Turmeric Powder"
+                    description: "Premium quality organic turmeric from Kerala"
+                    price: 12.99
+                    category: "Spices"
+                    inStock: true
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    put:
+      summary: Update a product
+      operationId: updateProduct
+      tags:
+        - Products
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewProduct'
+            examples:
+              updateProduct:
+                value:
+                  name: "Organic Turmeric Powder - Premium"
+                  description: "Premium quality organic turmeric from Kerala, extra fine"
+                  price: 14.99
+                  category: "Spices"
+                  inStock: true
+      responses:
+        '200':
+          description: Product updated successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Product'
+              examples:
+                updatedProduct:
+                  value:
+                    id: 1
+                    name: "Organic Turmeric Powder - Premium"
+                    description: "Premium quality organic turmeric from Kerala, extra fine"
+                    price: 14.99
+                    category: "Spices"
+                    inStock: true
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    delete:
+      summary: Delete a product
+      operationId: deleteProduct
+      tags:
+        - Products
+      responses:
+        '204':
+          description: Product deleted successfully
+        '404':
+          description: Product not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+components:
+  schemas:
+    Product:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - price
+        - category
+        - inStock
+      properties:
+        id:
+          type: integer
+          description: Unique product identifier
+          example: 1
+        name:
+          type: string
+          description: Product name
+          example: "Organic Turmeric Powder"
+        description:
+          type: string
+          description: Product description
+          example: "Premium quality organic turmeric from Kerala"
+        price:
+          type: number
+          format: double
+          description: Product price in USD
+          example: 12.99
+        category:
+          type: string
+          description: Product category
+          example: "Spices"
+        inStock:
+          type: boolean
+          description: Whether the product is in stock
+          example: true
+
+    NewProduct:
+      type: object
+      required:
+        - name
+        - description
+        - price
+        - category
+        - inStock
+      properties:
+        name:
+          type: string
+          description: Product name
+          example: "Green Tea Collection"
+        description:
+          type: string
+          description: Product description
+          example: "Assorted premium green teas"
+        price:
+          type: number
+          format: double
+          description: Product price in USD
+          example: 24.99
+        category:
+          type: string
+          description: Product category
+          example: "Beverages"
+        inStock:
+          type: boolean
+          description: Whether the product is in stock
+          example: true
+
+    Error:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Error message
+          example: "Product not found"
