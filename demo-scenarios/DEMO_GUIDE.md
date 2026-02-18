@@ -1,69 +1,61 @@
-# 🐛 Demo Scenarios: How Contract Tests Catch Bugs
+# 🐛 Demo Scenarios: How Tests Catch Real UI Bugs
 
-These demo scripts demonstrate the **power of contract-driven testing** by deliberately introducing bugs and showing how the tests catch them.
+These demos deliberately introduce **real functional UI bugs** — the kind where the backend works perfectly fine but the UI is broken. The tests catch these bugs automatically.
 
 ---
 
-## Demo 1: Catching a UI Bug
+## Demo 1: Broken Navigation — Card Click Does Nothing
 
 **File**: `ui-bug-demo.sh`
 
 ### The Bug
-A developer accidentally changes the API service to send `productName` instead of `name` when creating a product.
+A developer accidentally deletes the `onClick` handler from the product cards during a refactor. Now when a user clicks "View Details" on any product card... **nothing happens**. The user is stuck on the catalog page with no way to see product details.
 
-### What Happens
-1. ✅ Tests pass with correct code
-2. 🐛 Bug is introduced: `name` → `productName` in `api.js`
-3. ❌ Contract test fails: the request body doesn't match the OpenAPI spec
-4. 🔧 Bug is reverted
-5. ✅ Tests pass again
+The backend `GET /api/products/:id` endpoint is working perfectly — the UI just never calls it.
+
+### What the Test Catches
+The E2E test simulates: **click product card → expect detail view to appear**. With the bug, the detail view never shows up, so the test fails.
 
 ### Run It
 ```bash
 bash demo-scenarios/ui-bug-demo.sh
 ```
 
-### Why This Matters
-Without contract tests, this bug would **only be caught during integration testing** with the real backend. The backend would return a 400 error because `name` is required, but by then the bug has already been deployed. With contract tests, it's caught **immediately during development**.
-
 ---
 
-## Demo 2: Catching an Integration Issue
+## Demo 2: Submit Button Silently Fails — User Stuck on Form
 
 **File**: `integration-issue-demo.sh`
 
 ### The Bug
-A developer changes `ProductList` to read `product.stockCount` (a number) instead of `product.inStock` (a boolean). This field doesn't exist in the API contract.
+A developer refactors the form validation logic in `ProductForm.jsx` and accidentally removes the `onSubmit()` call from `handleSubmit()`. Now when a user fills in the "Create Product" form and clicks the submit button:
 
-### What Happens
-1. ✅ Tests pass with correct code
-2. 🔌 Integration mismatch introduced: `inStock` → `stockCount`
-3. ❌ Unit test fails: the component doesn't display stock info correctly
-4. 🔧 Issue is reverted
-5. ✅ Tests pass again
+1. ✅ The form **validates correctly** — no error messages
+2. ❌ But **nothing happens** — no product is created
+3. ❌ **No navigation** — the user is stuck on the form page
+4. ❌ No error message — the user has no idea why it's not working
+
+The backend `POST /api/products` endpoint is working perfectly — the UI component just never calls back to the parent to trigger the API call.
+
+### What the Test Catches
+The E2E test simulates: **fill form → click submit → expect redirect back to product list**. With the bug, the product list never appears because `onSubmit()` was never called, so the test fails with a timeout.
 
 ### Run It
 ```bash
 bash demo-scenarios/integration-issue-demo.sh
 ```
 
-### Why This Matters
-When mock data is hand-written, developers might add `stockCount` to their mocks and the tests would pass — but the real API returns `inStock`. With **contract-compliant test data** (based on the OpenAPI spec), the mock data only contains fields from the contract, so the test fails correctly.
-
 ---
 
 ## The Key Insight
 
-> **The OpenAPI specification is the single source of truth.**
-> Both the backend and frontend agree on the contract.
-> Specmatic enforces this contract in tests, catching any drift immediately.
+> **These are pure UI bugs.** The backend API is fully functional.
+> Without automated tests, these bugs would only be found by a human
+> manually clicking through the app.
+>
+> With E2E tests, they're caught **immediately** — before deploy.
 
-```
-API Contract (openapi.yaml)
-        ↓
-   Specmatic Stub Server
-        ↓
-   Contract-Compliant Mocks
-        ↓
-   Tests catch any deviation
-```
+| Bug | User Impact | Backend Status | How Test Catches It |
+|-----|-------------|----------------|---------------------|
+| Broken card click | Can't view any product | ✅ Working | Test clicks card → detail view never appears |
+| Broken form submit | Can't create products, stuck on form | ✅ Working | Test submits form → product list never shows |

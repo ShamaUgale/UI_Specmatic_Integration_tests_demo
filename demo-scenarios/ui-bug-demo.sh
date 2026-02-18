@@ -1,15 +1,15 @@
 #!/bin/bash
 # ============================================================
-# DEMO 1: Catching a UI Bug with Contract Tests
+# DEMO 1: Broken Navigation — Product Card Click Does Nothing
 # ============================================================
 #
-# This demo shows how Specmatic-style contract testing catches
-# a UI bug where the frontend sends the WRONG FIELD NAME.
+# Scenario: A developer accidentally breaks the onClick handler
+# in ProductList so clicking a product card no longer navigates
+# to the detail view. The backend is perfectly fine — this is
+# a pure UI bug.
 #
-# Scenario: A developer accidentally renames "name" to "productName"
-# in the API service layer. Without contract tests, this bug would
-# only be found during integration testing. With contract tests,
-# it's caught immediately!
+# The E2E test catches this because it simulates the full user
+# flow: click card → expect detail view to appear.
 # ============================================================
 
 set -e
@@ -17,72 +17,76 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
 FRONTEND_DIR="$PROJECT_DIR/frontend"
-API_FILE="$FRONTEND_DIR/src/services/api.js"
+COMPONENT_FILE="$FRONTEND_DIR/src/components/ProductList.jsx"
 
 echo ""
 echo "🐛 =============================================="
-echo "   DEMO 1: Catching a UI Bug"
-echo "   Bug: Frontend sends 'productName' instead of 'name'"
+echo "   DEMO 1: Broken Navigation"
+echo "   Bug: Clicking a product card does NOTHING"
+echo "   (Backend is fine — pure UI issue)"
 echo "================================================="
 echo ""
 
-# Step 1: Run tests normally - ALL SHOULD PASS
-echo "📋 Step 1: Running tests with CORRECT code..."
+# Step 1: Run E2E tests normally - ALL SHOULD PASS
+echo "📋 Step 1: Running E2E tests with CORRECT code..."
 echo "   (Expected: ALL PASS ✅)"
 echo ""
 cd "$FRONTEND_DIR"
-npx vitest run tests/integration/apiContractCompliance.test.js 2>&1 || true
+npx vitest run tests/e2e/userFlows.test.jsx 2>&1 || true
 echo ""
 
-# Step 2: Introduce the bug
+# Step 2: Introduce the bug — break the onClick handler
 echo "🐛 Step 2: Introducing the bug..."
-echo "   Changing 'name: product.name' to 'productName: product.name' in api.js"
+echo "   Removing the onClick handler from product cards"
+echo "   (simulates a developer accidentally deleting the click handler)"
 echo ""
 
 # Backup the original file
-cp "$API_FILE" "$API_FILE.backup"
+cp "$COMPONENT_FILE" "$COMPONENT_FILE.backup"
 
-# Introduce the bug: change "name" to "productName" in the create method
-sed -i.tmp 's/name: product\.name,/productName: product.name,/' "$API_FILE"
-rm -f "$API_FILE.tmp"
+# Remove the onClick handler — cards become unclickable
+sed -i.tmp 's/onClick={() => onSelect(product.id)}//' "$COMPONENT_FILE"
+rm -f "$COMPONENT_FILE.tmp"
 
-echo "   ✅ Bug introduced! The create() method now sends 'productName' instead of 'name'"
+echo "   ✅ Bug introduced! Product cards no longer respond to clicks."
+echo "   The user sees the catalog but can't navigate to any product."
 echo ""
 
 # Show the diff
 echo "📝 Here's what changed:"
 echo "   ─────────────────────────────────────────────"
-diff "$API_FILE.backup" "$API_FILE" || true
+diff "$COMPONENT_FILE.backup" "$COMPONENT_FILE" || true
 echo "   ─────────────────────────────────────────────"
 echo ""
 
-# Step 3: Run tests again - SHOULD FAIL
-echo "❌ Step 3: Running contract tests with the BUG..."
-echo "   (Expected: FAIL because 'productName' is not in the contract)"
+# Step 3: Run E2E tests again - SHOULD FAIL
+echo "❌ Step 3: Running E2E tests with the BROKEN navigation..."
+echo "   (Expected: FAIL — clicking a card doesn't show detail view)"
 echo ""
-npx vitest run tests/integration/apiContractCompliance.test.js 2>&1 || true
+npx vitest run tests/e2e/userFlows.test.jsx 2>&1 || true
 echo ""
 
 # Step 4: Revert the bug
 echo "🔧 Step 4: Reverting the bug..."
-mv "$API_FILE.backup" "$API_FILE"
+mv "$COMPONENT_FILE.backup" "$COMPONENT_FILE"
 echo "   ✅ Code restored to original"
 echo ""
 
 # Step 5: Verify tests pass again
-echo "✅ Step 5: Running tests again to confirm they pass..."
-npx vitest run tests/integration/apiContractCompliance.test.js 2>&1 || true
+echo "✅ Step 5: Running E2E tests again to confirm they pass..."
+npx vitest run tests/e2e/userFlows.test.jsx 2>&1 || true
 echo ""
 
 echo "🎯 =============================================="
 echo "   DEMO COMPLETE!"
 echo "   "
-echo "   The contract test caught the UI bug because:"
-echo "   1. The OpenAPI spec defines 'name' (not 'productName')"
-echo "   2. Our contract test validates field names against the spec"
-echo "   3. The test FAILS immediately when the wrong field is used"
+echo "   The E2E test caught this UI bug because:"
+echo "   1. Test simulates: click product card → expect detail view"
+echo "   2. With the bug, clicking does nothing → detail never appears"
+echo "   3. The test FAILS with timeout waiting for the detail view"
 echo "   "
-echo "   Without contract tests, this bug would only be found"
-echo "   during full integration testing with the real backend!"
+echo "   This is a PURE UI bug — the backend API is perfectly fine."
+echo "   The /api/products/:id endpoint works, but the UI never"
+echo "   calls it because the click handler is broken!"
 echo "================================================="
 echo ""
